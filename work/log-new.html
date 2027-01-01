@@ -2932,5 +2932,70 @@
       enhanceDateTimePicker();
     })();
   </script>
+  <script>
+  // Receive one in-memory draft only on an explicitly requested import tab.
+  (() => {
+    const match = location.hash.match(/^#tg-import=([a-f0-9]{32})$/);
+    if (!match || !window.opener || location.origin !== 'https://workspace.pworker168.com' || location.search) return;
+    const source = window.opener, origin = 'https://kkk6328.github.io', key = match[1];
+    const notify = type => source.postMessage({type, key}, origin);
+    const button = document.getElementById('newRecordButton');
+    const view = document.getElementById('ragicFormView');
+    const ready = () => button?.dataset.schemaReady === 'true' && !button.hidden && !button.disabled &&
+      view?.hidden && typeof window.getCurrentRagicRecordId === 'function';
+    let used = false;
+    function receive(event) {
+      const data = event.data;
+      if (used || event.source !== source || event.origin !== origin || data?.key !== key) return;
+      if (data.type === 'tg:ping') {
+        if (ready()) notify('tg:ready');
+        else if (button?.dataset.schemaReady === 'true') notify('tg:busy');
+        return;
+      }
+      if (data.type !== 'tg:draft') return;
+      used = true;
+      window.removeEventListener('message', receive);
+      history.replaceState(null, '', location.pathname);
+      const draft = data.draft;
+      if (!ready() || !draft || !['issue','analysis','summary','conversation','category'].every(k =>
+        typeof draft[k] === 'string' && draft[k].trim() && draft[k].length <= 24000) ||
+        !Number.isSafeInteger(draft.date) || draft.date < 1 || draft.date > 4102444800) return notify('tg:busy');
+      if (!confirm('從通訊中心帶入所選 Telegram 文字及分析結果？只建立未儲存的新增表單，請確認客戶、分類及接洽者。')) return notify('tg:cancel');
+      if (!ready()) return notify('tg:busy');
+      button.click();
+      if (view.hidden || window.getCurrentRagicRecordId()) return notify('tg:busy');
+      const form = view.querySelector('#ragicForm');
+      const section = form?.querySelector('[data-subtable="items"]');
+      if (!section?.querySelector('.subtable-row')) section?.querySelector('.subtable-add-row:not([disabled])')?.click();
+      const row = section?.querySelector('.subtable-row');
+      const pairs = [
+        [form?.querySelector('[name="issue"]'),draft.issue],
+        [row?.querySelector('[data-subfield="conversation"]'),draft.conversation],
+        [row?.querySelector('[data-subfield="ai_analysis"]'),draft.analysis],
+        [row?.querySelector('[data-subfield="summary"]'),draft.summary]
+      ];
+      const status = form?.querySelector('[name="status"]');
+      if (pairs.some(([el]) => !el || el.disabled || el.readOnly || el.value.trim()) ||
+        !status || !Array.from(status.options || []).some(opt => opt.value === '待辦中')) return notify('tg:busy');
+      const customer = form.querySelector('[name="customer"]');
+      const matches = Array.from(customer?.options || []).filter(opt => opt.value && opt.value === draft.customer && !opt.disabled);
+      if (matches.length === 1 && !customer.disabled && !customer.value) pairs.push([customer,matches[0].value]);
+      const category = form.querySelector('[name="category"]');
+      if (Array.from(category?.options || []).some(opt => opt.value === draft.category)) pairs.push([category,draft.category]);
+      const date = form.querySelector('[name="date"]');
+      const first = new Date(draft.date*1000);
+      if (date?.type === 'datetime-local') pairs.push([date,new Date(+first-first.getTimezoneOffset()*60000).toISOString().slice(0,16)]);
+      pairs.push([status,'待辦中']);
+      for (const [el,value] of pairs) {
+        el.value = value;
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+        el.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+      notify(pairs.every(([el,value]) => el.isConnected && el.value === value) ? 'tg:filled' : 'tg:busy');
+    }
+    window.addEventListener('message', receive);
+    setTimeout(() => window.removeEventListener('message', receive), 125000);
+  })();
+  </script>
 </body>
 </html>
