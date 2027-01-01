@@ -2960,7 +2960,7 @@
       if (!ready() || !draft || !['issue','analysis','summary','conversation','category'].every(k =>
         typeof draft[k] === 'string' && draft[k].trim() && draft[k].length <= 24000) ||
         !Number.isSafeInteger(draft.date) || draft.date < 1 || draft.date > 4102444800) return notify('tg:busy');
-      if (!confirm('從通訊中心帶入所選 Telegram 文字及分析結果？只建立未儲存的新增表單，請確認客戶、分類及接洽者。')) return notify('tg:cancel');
+      if (!confirm(`從通訊中心帶入所選 ${draft.source === 'teams' ? 'Teams' : 'Telegram'} 文字及分析結果？只建立未儲存的新增表單，請確認客戶、分類及接洽者。`)) return notify('tg:cancel');
       if (!ready()) return notify('tg:busy');
       button.click();
       if (view.hidden || window.getCurrentRagicRecordId()) return notify('tg:busy');
